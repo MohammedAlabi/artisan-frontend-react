@@ -13,6 +13,7 @@ import MyTasksPage from './pages/MyTasksPage';
 import InboxPage from './pages/InboxPage';
 import SettingsPage from './pages/SettingsPage';
 import NotFoundPage from './pages/NotFoundPage';
+import GoogleCallbackPage from './pages/GoogleCallbackPage';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
 
             <Route element={<ProtectedRoute />}>
               <Route element={<AppShell />}>

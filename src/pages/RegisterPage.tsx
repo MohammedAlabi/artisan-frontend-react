@@ -20,12 +20,8 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleGoogleRegister = () => {
-    const googleUrl = import.meta.env.VITE_GOOGLE_AUTH_URL;
-    if (googleUrl) {
-      window.location.href = googleUrl;
-    } else {
-      showToast('التسجيل عبر Google يتطلب تفعيل مسار OAuth في باك اند Rust أولاً', 'info');
-    }
+    const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api';
+    window.location.href = `${apiBase}/auth/google/redirect`;
   };
 
   const handleSubmit = async (e: FormEvent) => {
