@@ -1,31 +1,35 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, FolderKanban, Layers, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const features = [
+const navLinks = [
+  { label: 'الرئيسية', href: '#hero' },
+  { label: 'مميزاتنا', href: '#features' },
+  { label: 'المطورون', href: '#features' },
+  { label: 'الداعمون', href: '#features' },
+  { label: 'المجتمع', href: '#features' },
+  { label: 'المساعدة', href: '#features' },
+];
+
+const featureCards = [
   {
-    icon: FolderKanban,
-    title: 'إدارة مشاريع متكاملة',
-    description: 'تابع جميع مشاريعك، حالاتها، ومواعيد تسليمها من لوحة واحدة واضحة وسريعة.',
-    color: 'text-[#2761BA] bg-blue-50',
+    title: 'جودة التنظيم والترتيب',
+    image: '/assets/Illustration.svg',
+    bg: '/assets/Vector1.svg',
   },
   {
-    icon: Layers,
-    title: 'سبرنتات ومهام منظمة',
-    description: 'قسّم العمل إلى سبرنتات مرنة وأسند المهام لأعضاء الفريق مع تتبع فوري للتقدم.',
-    color: 'text-emerald-600 bg-emerald-50',
+    title: 'مجاني تماماً',
+    image: '/assets/OBJECTS2.svg',
+    bg: '/assets/Vector2.svg',
   },
   {
-    icon: Users,
-    title: 'صلاحيات ودعوات فورية',
-    description: 'ادعُ أعضاء فريقك بالبريد الإلكتروني وحدد الأدوار (مالك، مدير، عضو) بدقة.',
-    color: 'text-purple-600 bg-purple-50',
+    title: 'إدارة السبرنتات والمهام',
+    image: '/assets/OBJECTS3.svg',
+    bg: '/assets/Vector3.svg',
   },
   {
-    icon: ShieldCheck,
-    title: 'أداء فائق وأمان عالٍ',
-    description: 'مدعوم بباك اند Rust سريع وآمن مع إشعارات فورية وتجربة مستخدم سلسة على كل الشاشات.',
-    color: 'text-orange-600 bg-orange-50',
+    title: 'تعاون الفريق بسهولة',
+    image: '/assets/o4.svg',
+    bg: '/assets/Vector4.svg',
   },
 ];
 
@@ -33,137 +37,126 @@ export default function LandingPage() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50/40">
-      {/* Navbar */}
-      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3">
-            <img src="/logo.svg" alt="Artisan" className="w-9 h-9" />
-            <span className="text-xl font-extrabold tracking-tight text-slate-900">ARTISAN</span>
+    <div className="min-h-screen flex flex-col bg-[#010101] text-[#C7DBF3]">
+      {/* Top Navbar (matching PMS-main Nav.vue) */}
+      <header className="sticky top-0 z-40 bg-[#010101]/95 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-20 flex items-center justify-between gap-4">
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-3 shrink-0">
+            <img src="/assets/logo.svg" alt="ARTISAN" className="w-12 h-12" />
+            <span className="text-2xl sm:text-3xl font-extrabold tracking-wide text-[#C7DBF3]">
+              ARTISAN
+            </span>
           </Link>
-          <div className="flex items-center gap-3">
-            {isAuthenticated ? (
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4d96] transition-colors"
+
+          {/* Center Pill Links */}
+          <nav className="hidden lg:flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-3 py-1.5">
+            {navLinks.map((item) => (
+              <a
+                key={item.label}
+                href={item.href}
+                className="px-4 py-1.5 rounded-full text-sm font-bold text-[#C7DBF3] hover:bg-[#C7DBF3] hover:text-[#010101] transition-all"
               >
-                لوحة التحكم
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="rounded-xl px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  تسجيل الدخول
-                </Link>
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4d96] transition-colors"
-                >
-                  ابدأ مجاناً
-                </Link>
-              </>
-            )}
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          {/* User & Settings Icons */}
+          <div className="flex items-center gap-3">
+            <Link
+              to={isAuthenticated ? '/dashboard' : '/login'}
+              title={isAuthenticated ? 'لوحة التحكم' : 'تسجيل الدخول'}
+              className="w-11 h-11 rounded-full bg-white/10 hover:bg-[#C7DBF3]/20 border border-white/15 flex items-center justify-center transition-all"
+            >
+              <img src="/assets/user icon.svg" alt="user" className="w-6 h-6" />
+            </Link>
+            <Link
+              to={isAuthenticated ? '/settings' : '/login'}
+              title="الإعدادات"
+              className="w-11 h-11 rounded-full bg-white/10 hover:bg-[#C7DBF3]/20 border border-white/15 flex items-center justify-center transition-all"
+            >
+              <img src="/assets/gear-solid 1.svg" alt="settings" className="w-5 h-5" />
+            </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 border border-blue-200/80 px-4 py-1.5 text-xs font-bold text-[#2761BA]">
-              <CheckCircle2 className="w-4 h-4" />
-              منصة إدارة المشاريع الحديثة للفرق العربية
-            </div>
-            <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 leading-tight">
-              نظّم مشاريعك وفريقك
-              <span className="block text-[#2761BA] mt-1">بكل احترافية وسلاسة</span>
+      {/* Hero Section (matching PMS-main Hero.vue) */}
+      <section
+        id="hero"
+        className="bg-[#010101] text-[#C7DBF3] py-16 sm:py-24 px-4 sm:px-6 lg:px-10"
+      >
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
+          {/* Text Column */}
+          <div className="space-y-6 text-right order-1">
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight text-[#C7DBF3]">
+              لماذا من الأفضل استخدام مدير المشاريع؟
             </h1>
-            <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
-              ARTISAN يمنحك مساحة عمل متكاملة لإدارة المشاريع، تخطيط السبرنتات، توزيع المهام، ومتابعة
-              مؤشرات الأداء لحظة بلحظة في واجهة عربية سريعة ومريحة.
+            <p className="text-base sm:text-xl leading-loose text-[#C7DBF3]/85 font-medium">
+              استخدام مدير المشاريع يساعد على تنظيم العمل وتخطيطه بطريقة فعالة تضمن توزيع المهام
+              بشكل صحيح وإدارة الموارد بكفاءة. كما يساهم في مراقبة تقدم المشروع والتأكد من الالتزام
+              بالجداول الزمنية المحددة مما يقلل من المخاطر ويضمن تحقيق الأهداف المرجوة ضمن المدة
+              الزمنية المحددة.
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+
+            <div className="flex flex-wrap items-center gap-4 pt-4">
+              <a
+                href="#features"
+                className="inline-flex items-center justify-center rounded-full bg-[#407BFF] hover:bg-[#2f6af0] text-[#010101] font-extrabold text-lg px-8 py-3 shadow-lg shadow-[#407BFF]/25 transition-all"
+              >
+                تعرف على المزيد
+              </a>
               <Link
                 to={isAuthenticated ? '/dashboard' : '/register'}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-7 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-[#1d4d96] transition-all"
+                className="inline-flex items-center justify-center rounded-full bg-[#C7DBF3] hover:bg-white text-[#010101] font-extrabold text-lg px-8 py-3 shadow-lg transition-all"
               >
-                {isAuthenticated ? 'الانتقال إلى مساحة العمل' : 'أنشئ حسابك الآن'}
-                <ArrowLeft className="w-5 h-5" />
+                {isAuthenticated ? 'لوحة التحكم' : 'سجل الآن'}
               </Link>
-              {!isAuthenticated && (
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-7 py-3.5 text-base font-bold text-slate-700 hover:bg-slate-50 transition-all"
-                >
-                  لدي حساب بالفعل
-                </Link>
-              )}
             </div>
           </div>
 
-          {/* Visual Preview Card */}
-          <div className="relative">
-            <div className="rounded-3xl bg-white p-6 shadow-2xl shadow-slate-900/10 border border-slate-200/80 space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <img src="/logo.svg" alt="Artisan" className="w-8 h-8" />
-                  <div>
-                    <p className="font-bold text-slate-900">مساحة عمل ARTISAN</p>
-                    <p className="text-xs text-slate-500">نظرة سريعة على الأداء</p>
-                  </div>
-                </div>
-                <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-bold">
-                  نشط الآن
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="shiny-blue rounded-2xl p-4 text-white">
-                  <p className="text-xs opacity-90">إجمالي المشاريع</p>
-                  <p className="text-2xl font-extrabold mt-1">12</p>
-                </div>
-                <div className="shiny-green rounded-2xl p-4 text-white">
-                  <p className="text-xs opacity-90">المشاريع النشطة</p>
-                  <p className="text-2xl font-extrabold mt-1">7</p>
-                </div>
-                <div className="shiny-purple rounded-2xl p-4 text-white">
-                  <p className="text-xs opacity-90">المشاريع المكتملة</p>
-                  <p className="text-2xl font-extrabold mt-1">4</p>
-                </div>
-                <div className="shiny-orange rounded-2xl p-4 text-white">
-                  <p className="text-xs opacity-90">متوسط التقدم</p>
-                  <p className="text-2xl font-extrabold mt-1">84%</p>
-                </div>
-              </div>
-            </div>
+          {/* Illustration Column */}
+          <div className="flex justify-center order-2">
+            <img
+              src="/assets/image 1.svg"
+              alt="إدارة المشاريع"
+              className="w-full max-w-md lg:max-w-lg drop-shadow-2xl"
+            />
           </div>
         </div>
       </section>
 
-      {/* Features */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <h2 className="text-3xl font-extrabold text-slate-900">كل ما يحتاجه فريقك في مكان واحد</h2>
-          <p className="text-slate-600 mt-3">
-            تصميم مستوحى من بساطة العمل الجماعي مع تحسينات حديثة لتجربة أسرع وأوضح.
-          </p>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {features.map((f) => (
-            <div
-              key={f.title}
-              className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow"
-            >
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${f.color}`}>
-                <f.icon className="w-6 h-6" />
+      {/* More / Features Section (matching PMS-main More.vue) */}
+      <section
+        id="features"
+        className="bg-[#C7DBF3] text-[#010101] py-16 sm:py-20 px-4 sm:px-6 lg:px-10 flex-1"
+      >
+        <div className="max-w-7xl mx-auto space-y-12">
+          <div className="flex justify-center">
+            <img
+              src="/assets/Group 4.1.svg"
+              alt="مميزات ARTISAN"
+              className="w-56 sm:w-72"
+            />
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 justify-items-center">
+            {featureCards.map((card) => (
+              <div
+                key={card.title}
+                className="w-full max-w-72 rounded-3xl p-6 flex flex-col items-center justify-center text-center bg-no-repeat bg-center bg-contain transition-transform hover:-translate-y-1.5"
+                style={{ backgroundImage: `url('${card.bg}')` }}
+              >
+                <img
+                  src={card.image}
+                  alt={card.title}
+                  className="w-44 h-44 object-contain my-3"
+                />
+                <h2 className="text-xl font-extrabold text-[#010101] mt-3">{card.title}</h2>
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">{f.title}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{f.description}</p>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
     </div>

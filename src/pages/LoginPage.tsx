@@ -32,8 +32,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-blue-50/40 to-slate-100 p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 p-8">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#010101] via-[#0c192c] to-[#010101] p-4">
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#C7DBF3]/40 p-8">
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 mb-3">
             <img src="/logo.svg" alt="Artisan" className="w-11 h-11" />
