@@ -63,7 +63,7 @@ export default function AppShell() {
     <div className="flex flex-col h-full bg-white">
       <div className="h-20 px-5 flex items-center justify-between border-b border-slate-100">
         <Link to="/" className="flex items-center gap-1.5">
-          <img src="/logo.png" alt="Artisan" className="w-11 h-11 object-contain" />
+          <img src="/logos/logo-dark.svg" alt="Artisan" className="w-10 h-10 object-contain" />
           <span className="text-2xl font-extrabold tracking-tight text-slate-900">RTISAN</span>
         </Link>
         <button

@@ -19,6 +19,15 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const handleGoogleRegister = () => {
+    const googleUrl = import.meta.env.VITE_GOOGLE_AUTH_URL;
+    if (googleUrl) {
+      window.location.href = googleUrl;
+    } else {
+      showToast('التسجيل عبر Google يتطلب تفعيل مسار OAuth في باك اند Rust أولاً', 'info');
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -28,12 +37,16 @@ export default function RegisterPage() {
     }
     setSubmitting(true);
     try {
-      await register(name, email, password, avatarIndex);
+      await register(name.trim(), email.trim(), password, avatarIndex);
       showToast('تم إنشاء الحساب بنجاح، مرحباً بك!', 'success');
       navigate('/dashboard');
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : 'تعذر إنشاء الحساب';
-      setError(message);
+      if (err instanceof ApiError) {
+        const details = err.errors ? Object.values(err.errors).flat().join(' — ') : '';
+        setError(details || err.message);
+      } else {
+        setError('تعذر الاتصال بالخادم، تأكد من تشغيل الباك اند على المنفذ 8000');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -44,7 +57,7 @@ export default function RegisterPage() {
       <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-[#C7DBF3]/40 p-8">
         <div className="text-center mb-6">
           <Link to="/" className="inline-flex items-center gap-2.5 mb-3">
-            <img src="/logo.svg" alt="Artisan" className="w-11 h-11" />
+            <img src="/logos/logo-blue.svg" alt="Artisan" className="w-11 h-11" />
             <span className="text-2xl font-extrabold text-slate-900">ARTISAN</span>
           </Link>
           <h1 className="text-xl font-bold text-slate-900">إنشاء حساب جديد</h1>
@@ -136,6 +149,21 @@ export default function RegisterPage() {
           >
             <UserPlus className="w-4 h-4" />
             {submitting ? 'جاري إنشاء الحساب...' : 'إنشاء الحساب'}
+          </button>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 text-xs text-slate-400 font-medium">أو</span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleRegister}
+            className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+          >
+            <img src="/assets/icons8-google 1.svg" alt="Google" className="w-5 h-5" />
+            التسجيل باستخدام Google
           </button>
         </form>
 

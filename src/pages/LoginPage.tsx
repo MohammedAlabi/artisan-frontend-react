@@ -15,17 +15,30 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const handleGoogleLogin = () => {
+    const googleUrl = import.meta.env.VITE_GOOGLE_AUTH_URL;
+    if (googleUrl) {
+      window.location.href = googleUrl;
+    } else {
+      showToast('تسجيل الدخول عبر Google يتطلب تفعيل مسار OAuth في باك اند Rust أولاً', 'info');
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       showToast('تم تسجيل الدخول بنجاح', 'success');
       navigate('/dashboard');
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : 'تعذر تسجيل الدخول، تحقق من بياناتك';
-      setError(message);
+      if (err instanceof ApiError) {
+        const details = err.errors ? Object.values(err.errors).flat().join(' — ') : '';
+        setError(details || err.message);
+      } else {
+        setError('تعذر الاتصال بالخادم، تأكد من تشغيل الباك اند على المنفذ 8000');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -36,7 +49,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#C7DBF3]/40 p-8">
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 mb-3">
-            <img src="/logo.svg" alt="Artisan" className="w-11 h-11" />
+            <img src="/logos/logo-blue.svg" alt="Artisan" className="w-11 h-11" />
             <span className="text-2xl font-extrabold text-slate-900">ARTISAN</span>
           </Link>
           <h1 className="text-xl font-bold text-slate-900">مرحباً بعودتك</h1>
@@ -87,6 +100,21 @@ export default function LoginPage() {
           >
             <LogIn className="w-4 h-4" />
             {submitting ? 'جاري تسجيل الدخول...' : 'تسجيل الدخول'}
+          </button>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 text-xs text-slate-400 font-medium">أو</span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+          >
+            <img src="/assets/icons8-google 1.svg" alt="Google" className="w-5 h-5" />
+            المتابعة باستخدام Google
           </button>
         </form>
 
