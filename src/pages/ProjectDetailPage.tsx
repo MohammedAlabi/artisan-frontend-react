@@ -1,15 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
   Calendar,
   CheckSquare,
+  Edit3,
+  Eye,
   Layers,
+  Link2,
+  ListChecks,
   Plus,
   Trash2,
   UserPlus,
   Users,
-  Link2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -24,10 +27,13 @@ import {
 } from '../lib/api';
 import { Modal } from '../components/ui/Modal';
 import { ProjectStatusBadge, RoleBadge, SprintStatusBadge } from '../components/ui/StatusBadge';
+import { SprintTasksModal } from '../components/project/SprintTasksModal';
+import { TaskDetailModal } from '../components/project/TaskDetailModal';
 import {
   PROJECT_STATUS_LABELS,
   PROJECT_STATUS_OPTIONS,
   type MemberRole,
+  type MemberStatus,
   type ProjectDetail,
   type ProjectMember,
   type ProjectStatus,
@@ -41,6 +47,7 @@ type TabKey = 'overview' | 'sprints' | 'tasks';
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const projectId = Number(id);
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -51,25 +58,40 @@ export default function ProjectDetailPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Edit Project modal
+  const [editProjectOpen, setEditProjectOpen] = useState(false);
+  const [projName, setProjName] = useState('');
+  const [projDesc, setProjDesc] = useState('');
+  const [projStatus, setProjStatus] = useState<ProjectStatus>('Pending');
+  const [projDeadline, setProjDeadline] = useState('');
+
   // Invite modal
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'Manager' | 'Member'>('Member');
 
-  // Sprint modal
+  // Sprint Create/Edit modal
   const [sprintOpen, setSprintOpen] = useState(false);
+  const [editingSprint, setEditingSprint] = useState<Sprint | null>(null);
   const [sprintName, setSprintName] = useState('');
   const [sprintDesc, setSprintDesc] = useState('');
   const [sprintStatus, setSprintStatus] = useState<SprintStatus>('active');
   const [sprintStart, setSprintStart] = useState('');
   const [sprintDeadline, setSprintDeadline] = useState('');
 
-  // Task modal
+  // Sprint Tasks Viewer modal
+  const [viewingSprint, setViewingSprint] = useState<Sprint | null>(null);
+
+  // Task Create/Edit modal
   const [taskOpen, setTaskOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskName, setTaskName] = useState('');
   const [taskDesc, setTaskDesc] = useState('');
   const [taskStatus, setTaskStatus] = useState<ProjectStatus>('Pending');
   const [taskDeadline, setTaskDeadline] = useState('');
+
+  // Task Detail modal
+  const [viewingTaskId, setViewingTaskId] = useState<number | null>(null);
 
   // Assign Task to Sprint modal
   const [assignOpen, setAssignOpen] = useState(false);
@@ -85,7 +107,11 @@ export default function ProjectDetailPage() {
       const [proj, mems, sprintsRes, taskList] = await Promise.all([
         projectsApi.get(projectId),
         membersApi.list(projectId).catch(() => []),
-        sprintsApi.listByProject(projectId).catch(() => ({ project_id: projectId, project_name: '', sprints: [] })),
+        sprintsApi.listByProject(projectId).catch(() => ({
+          project_id: projectId,
+          project_name: '',
+          sprints: [],
+        })),
         tasksApi.listByProject(projectId).catch(() => []),
       ]);
       setProject(proj);
@@ -109,6 +135,47 @@ export default function ProjectDetailPage() {
   const isOwner = myRole === 'Owner';
   const canManage = myRole === 'Owner' || myRole === 'Manager';
 
+  // Project handlers
+  const openEditProject = () => {
+    if (!project) return;
+    setProjName(project.name);
+    setProjDesc(project.description ?? '');
+    setProjStatus(project.status);
+    setProjDeadline(project.deadline ?? '');
+    setEditProjectOpen(true);
+  };
+
+  const handleUpdateProject = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!project) return;
+    try {
+      const updated = await projectsApi.update(project.id, {
+        name: projName.trim(),
+        description: projDesc.trim() || null,
+        status: projStatus,
+        deadline: projDeadline || null,
+      });
+      setProject((prev) => (prev ? { ...prev, ...updated } : prev));
+      setEditProjectOpen(false);
+      showToast('تم تحديث المشروع بنجاح', 'success');
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'تعذر تحديث المشروع', 'error');
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!project) return;
+    if (!window.confirm(`هل أنت متأكد من حذف المشروع "${project.name}" نهائياً؟`)) return;
+    try {
+      await projectsApi.delete(project.id);
+      showToast('تم حذف المشروع', 'info');
+      navigate('/projects');
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'تعذر حذف المشروع', 'error');
+    }
+  };
+
+  // Member handlers
   const handleInvite = async (e: FormEvent) => {
     e.preventDefault();
     try {
@@ -121,13 +188,16 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleUpdateMemberRole = async (member: ProjectMember, role: 'Manager' | 'Member') => {
+  const handleUpdateMember = async (
+    member: ProjectMember,
+    payload: { role?: 'Manager' | 'Member'; status?: MemberStatus }
+  ) => {
     try {
-      const updated = await membersApi.update(projectId, member.id, { role });
+      const updated = await membersApi.update(projectId, member.id, payload);
       setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, ...updated } : m)));
-      showToast('تم تحديث دور العضو', 'success');
+      showToast('تم تحديث بيانات العضو', 'success');
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'تعذر تحديث الدور', 'error');
+      showToast(err instanceof ApiError ? err.message : 'تعذر تحديث العضو', 'error');
     }
   };
 
@@ -142,26 +212,55 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleCreateSprint = async (e: FormEvent) => {
+  // Sprint handlers
+  const openCreateSprint = () => {
+    setEditingSprint(null);
+    setSprintName('');
+    setSprintDesc('');
+    setSprintStatus('active');
+    setSprintStart('');
+    setSprintDeadline('');
+    setSprintOpen(true);
+  };
+
+  const openEditSprint = (sprint: Sprint) => {
+    setEditingSprint(sprint);
+    setSprintName(sprint.name);
+    setSprintDesc(sprint.description ?? '');
+    setSprintStatus(sprint.status);
+    setSprintStart(sprint.must_start_at ?? '');
+    setSprintDeadline(sprint.deadline ?? '');
+    setSprintOpen(true);
+  };
+
+  const handleSaveSprint = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const created = await sprintsApi.create({
-        name: sprintName.trim(),
-        project_id: projectId,
-        description: sprintDesc.trim() || null,
-        status: sprintStatus,
-        must_start_at: sprintStart || null,
-        deadline: sprintDeadline || null,
-      });
-      setSprints((prev) => [created, ...prev]);
-      setSprintName('');
-      setSprintDesc('');
-      setSprintStart('');
-      setSprintDeadline('');
+      if (editingSprint) {
+        const updated = await sprintsApi.update(editingSprint.id, {
+          name: sprintName.trim(),
+          description: sprintDesc.trim() || null,
+          status: sprintStatus,
+          must_start_at: sprintStart || null,
+          deadline: sprintDeadline || null,
+        });
+        setSprints((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+        showToast('تم تحديث السبرنت بنجاح', 'success');
+      } else {
+        const created = await sprintsApi.create({
+          name: sprintName.trim(),
+          project_id: projectId,
+          description: sprintDesc.trim() || null,
+          status: sprintStatus,
+          must_start_at: sprintStart || null,
+          deadline: sprintDeadline || null,
+        });
+        setSprints((prev) => [created, ...prev]);
+        showToast('تم إنشاء السبرنت بنجاح', 'success');
+      }
       setSprintOpen(false);
-      showToast('تم إنشاء السبرنت بنجاح', 'success');
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'تعذر إنشاء السبرنت', 'error');
+      showToast(err instanceof ApiError ? err.message : 'تعذر حفظ السبرنت', 'error');
     }
   };
 
@@ -187,24 +286,51 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleCreateTask = async (e: FormEvent) => {
+  // Task handlers
+  const openCreateTask = () => {
+    setEditingTask(null);
+    setTaskName('');
+    setTaskDesc('');
+    setTaskStatus('Pending');
+    setTaskDeadline('');
+    setTaskOpen(true);
+  };
+
+  const openEditTask = (task: Task) => {
+    setEditingTask(task);
+    setTaskName(task.task_name);
+    setTaskDesc(task.description ?? '');
+    setTaskStatus(task.status);
+    setTaskDeadline(task.deadline ?? '');
+    setTaskOpen(true);
+  };
+
+  const handleSaveTask = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const created = await tasksApi.create({
-        task_name: taskName.trim(),
-        project_id: projectId,
-        description: taskDesc.trim() || null,
-        status: taskStatus,
-        deadline: taskDeadline || null,
-      });
-      setTasks((prev) => [created, ...prev]);
-      setTaskName('');
-      setTaskDesc('');
-      setTaskDeadline('');
+      if (editingTask) {
+        const updated = await tasksApi.update(editingTask.id, {
+          task_name: taskName.trim(),
+          description: taskDesc.trim() || null,
+          status: taskStatus,
+          deadline: taskDeadline || null,
+        });
+        setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        showToast('تم تحديث المهمة بنجاح', 'success');
+      } else {
+        const created = await tasksApi.create({
+          task_name: taskName.trim(),
+          project_id: projectId,
+          description: taskDesc.trim() || null,
+          status: taskStatus,
+          deadline: taskDeadline || null,
+        });
+        setTasks((prev) => [created, ...prev]);
+        showToast('تم إنشاء المهمة بنجاح', 'success');
+      }
       setTaskOpen(false);
-      showToast('تم إنشاء المهمة بنجاح', 'success');
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'تعذر إنشاء المهمة', 'error');
+      showToast(err instanceof ApiError ? err.message : 'تعذر حفظ المهمة', 'error');
     }
   };
 
@@ -302,20 +428,42 @@ export default function ProjectDetailPage() {
             )}
           </div>
 
-          {canManage && (
-            <button
-              type="button"
-              onClick={() => setInviteOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1d4d96] transition-colors cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4" />
-              دعوة عضو
-            </button>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => setInviteOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1d4d96] transition-colors cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                دعوة عضو
+              </button>
+            )}
+            {isOwner && (
+              <>
+                <button
+                  type="button"
+                  onClick={openEditProject}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Edit3 className="w-4 h-4" />
+                  تعديل
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteProject}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  حذف
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-2 border-t border-slate-100 pt-4">
+        <div className="flex items-center gap-2 border-t border-slate-100 pt-4 flex-wrap">
           <TabButton
             active={tab === 'overview'}
             onClick={() => setTab('overview')}
@@ -340,9 +488,7 @@ export default function ProjectDetailPage() {
       {/* Tab Content: Overview & Members */}
       {tab === 'overview' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-extrabold text-slate-900">أعضاء الفريق</h2>
-          </div>
+          <h2 className="text-lg font-extrabold text-slate-900">أعضاء الفريق</h2>
 
           {members.length === 0 ? (
             <p className="text-sm text-slate-500 py-6 text-center">لا يوجد أعضاء مسجلون بعد.</p>
@@ -364,23 +510,44 @@ export default function ProjectDetailPage() {
                         className="w-10 h-10 rounded-full object-cover border border-slate-200"
                       />
                       <div>
-                        <p className="font-bold text-slate-900 text-sm">{memberName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-slate-900 text-sm">{memberName}</p>
+                          {m.status === 'Suspended' && (
+                            <span className="rounded-full bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 text-[11px] font-bold">
+                              موقوف
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500">{memberEmail}</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {isOwner && m.role !== 'Owner' ? (
                         <>
                           <select
                             value={m.role}
                             onChange={(e) =>
-                              handleUpdateMemberRole(m, e.target.value as 'Manager' | 'Member')
+                              handleUpdateMember(m, {
+                                role: e.target.value as 'Manager' | 'Member',
+                              })
                             }
                             className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"
                           >
                             <option value="Manager">مدير</option>
                             <option value="Member">عضو</option>
+                          </select>
+                          <select
+                            value={m.status ?? 'Active'}
+                            onChange={(e) =>
+                              handleUpdateMember(m, {
+                                status: e.target.value as MemberStatus,
+                              })
+                            }
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"
+                          >
+                            <option value="Active">نشط</option>
+                            <option value="Suspended">موقوف</option>
                           </select>
                           <button
                             type="button"
@@ -411,7 +578,7 @@ export default function ProjectDetailPage() {
             {canManage && (
               <button
                 type="button"
-                onClick={() => setSprintOpen(true)}
+                onClick={openCreateSprint}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-4 py-2 text-sm font-bold text-white hover:bg-[#1d4d96] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -429,37 +596,60 @@ export default function ProjectDetailPage() {
               {sprints.map((sprint) => (
                 <div
                   key={sprint.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3"
+                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3 flex flex-col justify-between"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-extrabold text-slate-900">{sprint.name}</h3>
-                    <SprintStatusBadge status={sprint.status} />
-                  </div>
-                  <p className="text-sm text-slate-600">
-                    {sprint.description || 'لا يوجد وصف للسبرنت.'}
-                  </p>
-                  <div className="text-xs text-slate-500 flex flex-wrap gap-3 pt-1">
-                    {sprint.must_start_at && <span>البداية: {sprint.must_start_at}</span>}
-                    {sprint.deadline && <span>النهاية: {sprint.deadline}</span>}
-                  </div>
-                  {canManage && (
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSprintStatus(sprint)}
-                        className="text-xs font-bold text-[#2761BA] hover:underline cursor-pointer"
-                      >
-                        {sprint.status === 'active' ? 'إنهاء السبرنت' : 'إعادة التفعيل'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSprint(sprint.id)}
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-extrabold text-slate-900">{sprint.name}</h3>
+                      <SprintStatusBadge status={sprint.status} />
                     </div>
-                  )}
+                    <p className="text-sm text-slate-600">
+                      {sprint.description || 'لا يوجد وصف للسبرنت.'}
+                    </p>
+                    <div className="text-xs text-slate-500 flex flex-wrap gap-3 pt-1">
+                      {sprint.must_start_at && <span>البداية: {sprint.must_start_at}</span>}
+                      {sprint.deadline && <span>النهاية: {sprint.deadline}</span>}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setViewingSprint(sprint)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 text-[#2761BA] px-3 py-1.5 text-xs font-bold hover:bg-blue-100 cursor-pointer"
+                    >
+                      <ListChecks className="w-3.5 h-3.5" />
+                      مهام السبرنت
+                    </button>
+
+                    {canManage && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSprintStatus(sprint)}
+                          className="text-xs font-bold text-slate-600 hover:text-[#2761BA] px-2 py-1 cursor-pointer"
+                        >
+                          {sprint.status === 'active' ? 'إنهاء' : 'تفعيل'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditSprint(sprint)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                          title="تعديل السبرنت"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSprint(sprint.id)}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                          title="حذف السبرنت"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -475,7 +665,7 @@ export default function ProjectDetailPage() {
             {canManage && (
               <button
                 type="button"
-                onClick={() => setTaskOpen(true)}
+                onClick={openCreateTask}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#2761BA] px-4 py-2 text-sm font-bold text-white hover:bg-[#1d4d96] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -508,46 +698,138 @@ export default function ProjectDetailPage() {
                     )}
                   </div>
 
-                  {canManage && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <select
-                        value={task.status}
-                        onChange={(e) =>
-                          handleUpdateTaskStatus(task, e.target.value as ProjectStatus)
-                        }
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"
-                      >
-                        {PROJECT_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {PROJECT_STATUS_LABELS[opt]}
-                          </option>
-                        ))}
-                      </select>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setViewingTaskId(task.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      تفاصيل
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => openAssignModal(task.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-[#2761BA] px-3 py-1.5 text-xs font-bold hover:bg-blue-100 cursor-pointer"
-                      >
-                        <Link2 className="w-3.5 h-3.5" />
-                        إسناد لسبرنت
-                      </button>
+                    {canManage && (
+                      <>
+                        <select
+                          value={task.status}
+                          onChange={(e) =>
+                            handleUpdateTaskStatus(task, e.target.value as ProjectStatus)
+                          }
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"
+                        >
+                          {PROJECT_STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {PROJECT_STATUS_LABELS[opt]}
+                            </option>
+                          ))}
+                        </select>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteTask(task.id)}
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
+                        <button
+                          type="button"
+                          onClick={() => openAssignModal(task.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-[#2761BA] px-3 py-1.5 text-xs font-bold hover:bg-blue-100 cursor-pointer"
+                        >
+                          <Link2 className="w-3.5 h-3.5" />
+                          إسناد لسبرنت
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => openEditTask(task)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                          title="تعديل المهمة"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTask(task.id)}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                          title="حذف المهمة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
       )}
+
+      {/* Edit Project Modal */}
+      <Modal
+        open={editProjectOpen}
+        onClose={() => setEditProjectOpen(false)}
+        title="تعديل المشروع"
+      >
+        <form onSubmit={handleUpdateProject} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">اسم المشروع</label>
+            <input
+              type="text"
+              required
+              value={projName}
+              onChange={(e) => setProjName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#2761BA]"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">الوصف</label>
+            <textarea
+              rows={3}
+              value={projDesc}
+              onChange={(e) => setProjDesc(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#2761BA]"
+            />
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">الحالة</label>
+              <select
+                value={projStatus}
+                onChange={(e) => setProjStatus(e.target.value as ProjectStatus)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              >
+                {PROJECT_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {PROJECT_STATUS_LABELS[opt]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                الموعد النهائي
+              </label>
+              <input
+                type="date"
+                value={projDeadline}
+                onChange={(e) => setProjDeadline(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setEditProjectOpen(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#2761BA] px-5 py-2 text-sm font-bold text-white cursor-pointer"
+            >
+              حفظ التعديلات
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Invite Modal */}
       <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="دعوة عضو جديد">
@@ -594,9 +876,13 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      {/* Create Sprint Modal */}
-      <Modal open={sprintOpen} onClose={() => setSprintOpen(false)} title="إنشاء سبرنت جديد">
-        <form onSubmit={handleCreateSprint} className="space-y-4">
+      {/* Create / Edit Sprint Modal */}
+      <Modal
+        open={sprintOpen}
+        onClose={() => setSprintOpen(false)}
+        title={editingSprint ? 'تعديل السبرنت' : 'إنشاء سبرنت جديد'}
+      >
+        <form onSubmit={handleSaveSprint} className="space-y-4">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">اسم السبرنت</label>
             <input
@@ -660,15 +946,19 @@ export default function ProjectDetailPage() {
               type="submit"
               className="rounded-xl bg-[#2761BA] px-5 py-2 text-sm font-bold text-white cursor-pointer"
             >
-              حفظ السبرنت
+              {editingSprint ? 'حفظ التعديلات' : 'حفظ السبرنت'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Create Task Modal */}
-      <Modal open={taskOpen} onClose={() => setTaskOpen(false)} title="إنشاء مهمة جديدة">
-        <form onSubmit={handleCreateTask} className="space-y-4">
+      {/* Create / Edit Task Modal */}
+      <Modal
+        open={taskOpen}
+        onClose={() => setTaskOpen(false)}
+        title={editingTask ? 'تعديل المهمة' : 'إنشاء مهمة جديدة'}
+      >
+        <form onSubmit={handleSaveTask} className="space-y-4">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">عنوان المهمة</label>
             <input
@@ -726,14 +1016,18 @@ export default function ProjectDetailPage() {
               type="submit"
               className="rounded-xl bg-[#2761BA] px-5 py-2 text-sm font-bold text-white cursor-pointer"
             >
-              حفظ المهمة
+              {editingTask ? 'حفظ التعديلات' : 'حفظ المهمة'}
             </button>
           </div>
         </form>
       </Modal>
 
       {/* Assign Task to Sprint Modal */}
-      <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="إسناد المهمة إلى سبرنت وعضو">
+      <Modal
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        title="إسناد المهمة إلى سبرنت وعضو"
+      >
         <form onSubmit={handleAssignTask} className="space-y-4">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">السبرنت</label>
@@ -752,7 +1046,9 @@ export default function ProjectDetailPage() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">العضو المسند إليه</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">
+              العضو المسند إليه
+            </label>
             <select
               required
               value={assignUserId}
@@ -797,6 +1093,27 @@ export default function ProjectDetailPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Sprint Tasks Viewer Modal */}
+      <SprintTasksModal
+        sprint={viewingSprint}
+        onClose={() => setViewingSprint(null)}
+        tasks={tasks}
+        members={members}
+        canManage={canManage}
+        onTaskStatusUpdated={(taskId, status) =>
+          setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)))
+        }
+      />
+
+      {/* Task Detail Modal */}
+      <TaskDetailModal
+        taskId={viewingTaskId}
+        onClose={() => setViewingTaskId(null)}
+        sprints={sprints}
+        members={members}
+        canManage={canManage}
+      />
     </div>
   );
 }

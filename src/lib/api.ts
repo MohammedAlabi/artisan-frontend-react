@@ -215,6 +215,10 @@ export const tasksApi = {
 export const sprintTasksApi = {
   list: (sprintId?: number) =>
     api<SprintTask[]>(sprintId ? `/sprint-tasks?sprint_id=${sprintId}` : '/sprint-tasks'),
+  get: (sprintTaskId: number) =>
+    api<{ sprint_task: SprintTask; task: Task; sprint: Sprint; assignee: User }>(
+      `/sprint-tasks/${sprintTaskId}`
+    ),
   create: (payload: {
     sprint_id: number;
     task_id: number;
@@ -224,6 +228,18 @@ export const sprintTasksApi = {
   }) =>
     api<SprintTask>('/sprint-tasks', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  update: (
+    sprintTaskId: number,
+    payload: {
+      assigned_to?: number;
+      comment?: string | null;
+      file_path?: string | null;
+    }
+  ) =>
+    api<SprintTask>(`/sprint-tasks/${sprintTaskId}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
   updateStatus: (sprintTaskId: number, status: ProjectStatus) =>
