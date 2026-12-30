@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Tajawal", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-artisan-50: #eff6ff;
+  --color-artisan-100: #dbeafe;
+  --color-artisan-500: #4681dd;
+  --color-artisan-600: #2761ba;
+  --color-artisan-700: #1d4d96;
+}
+
+@layer base {
+  html {
+    font-family: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  }
+}
+
+.shiny-blue {
+  background: linear-gradient(135deg, #79acfa 0%, #2761ba 100%);
+}
+.shiny-green {
+  background: linear-gradient(135deg, #6cd984 0%, #28b747 100%);
+}
+.shiny-purple {
+  background: linear-gradient(135deg, #c174ff 0%, #a83eff 100%);
+}
+.shiny-orange {
+  background: linear-gradient(135deg, #f98642 0%, #fe5e00 100%);
+}
